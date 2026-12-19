@@ -1,5 +1,7 @@
 const BRAZIL_LOCALE = "pt-BR";
+const DEFAULT_STUDIO_TIME_ZONE = "America/Fortaleza";
 const FALLBACK_TIME_ZONE = "UTC";
+const UTC_TIME_ZONES = new Set(["UTC", "Etc/UTC"]);
 const ISO_DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const LOCAL_TIME_PATTERN = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
@@ -13,17 +15,25 @@ function isValidTimeZone(timeZone: string): boolean {
 }
 
 export function getStudioTimeZone(explicitTimeZone?: string): string {
-  const candidates = [
+  const configuredCandidates = [
     explicitTimeZone?.trim(),
     process.env.NEXT_PUBLIC_STUDIO_TIMEZONE?.trim(),
-    Intl.DateTimeFormat().resolvedOptions().timeZone,
-    FALLBACK_TIME_ZONE
+    process.env.STUDIO_TIMEZONE?.trim()
   ];
 
-  for (const candidate of candidates) {
+  for (const candidate of configuredCandidates) {
     if (candidate && isValidTimeZone(candidate)) {
       return candidate;
     }
+  }
+
+  const runtimeTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone?.trim();
+  if (runtimeTimeZone && !UTC_TIME_ZONES.has(runtimeTimeZone) && isValidTimeZone(runtimeTimeZone)) {
+    return runtimeTimeZone;
+  }
+
+  if (isValidTimeZone(DEFAULT_STUDIO_TIME_ZONE)) {
+    return DEFAULT_STUDIO_TIME_ZONE;
   }
 
   return FALLBACK_TIME_ZONE;

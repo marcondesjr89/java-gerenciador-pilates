@@ -4,6 +4,7 @@ import br.com.gerenciadorpilates.identityaccess.domain.AppUser;
 import br.com.gerenciadorpilates.identityaccess.domain.InstructorSpecialty;
 import br.com.gerenciadorpilates.identityaccess.domain.UserRole;
 import br.com.gerenciadorpilates.identityaccess.infrastructure.AppUserRepository;
+import br.com.gerenciadorpilates.platform.config.ApplicationProperties;
 import br.com.gerenciadorpilates.platform.domain.ResourceNotFoundException;
 import br.com.gerenciadorpilates.scheduling.api.CreateScheduleSlotRequest;
 import br.com.gerenciadorpilates.scheduling.api.ScheduleSlotResponse;
@@ -12,6 +13,7 @@ import br.com.gerenciadorpilates.scheduling.infrastructure.ScheduleBlockReposito
 import br.com.gerenciadorpilates.scheduling.infrastructure.ScheduleSlotRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -24,15 +26,18 @@ public class ScheduleSlotService {
     private final ScheduleSlotRepository slotRepository;
     private final ScheduleBlockRepository blockRepository;
     private final AppUserRepository userRepository;
+    private final ApplicationProperties applicationProperties;
 
     public ScheduleSlotService(
             ScheduleSlotRepository slotRepository,
             ScheduleBlockRepository blockRepository,
-            AppUserRepository userRepository
+            AppUserRepository userRepository,
+            ApplicationProperties applicationProperties
     ) {
         this.slotRepository = slotRepository;
         this.blockRepository = blockRepository;
         this.userRepository = userRepository;
+        this.applicationProperties = applicationProperties;
     }
 
     @Transactional
@@ -86,8 +91,9 @@ public class ScheduleSlotService {
 
     @Transactional(readOnly = true)
     public List<ScheduleSlotResponse> listByDate(LocalDate date) {
-        OffsetDateTime start = date.atStartOfDay().atOffset(ZoneOffset.UTC);
-        OffsetDateTime end = start.plusDays(1);
+        ZoneId studioZone = ZoneId.of(applicationProperties.timezone());
+        OffsetDateTime start = date.atStartOfDay(studioZone).toOffsetDateTime();
+        OffsetDateTime end = date.plusDays(1).atStartOfDay(studioZone).toOffsetDateTime();
         return slotRepository.findAllByStartTimeBetweenOrderByStartTimeAsc(start, end)
                 .stream()
                 .map(ScheduleSlotResponse::from)
@@ -96,8 +102,9 @@ public class ScheduleSlotService {
 
     @Transactional(readOnly = true)
     public List<ScheduleSlotResponse> listPortalByDate(LocalDate date) {
-        OffsetDateTime start = date.atStartOfDay().atOffset(ZoneOffset.UTC);
-        OffsetDateTime end = start.plusDays(1);
+        ZoneId studioZone = ZoneId.of(applicationProperties.timezone());
+        OffsetDateTime start = date.atStartOfDay(studioZone).toOffsetDateTime();
+        OffsetDateTime end = date.plusDays(1).atStartOfDay(studioZone).toOffsetDateTime();
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         return slotRepository.findAllByStartTimeBetweenOrderByStartTimeAsc(start, end)
                 .stream()

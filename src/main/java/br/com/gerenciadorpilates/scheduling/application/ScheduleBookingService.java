@@ -1,5 +1,6 @@
 package br.com.gerenciadorpilates.scheduling.application;
 
+import br.com.gerenciadorpilates.platform.config.ApplicationProperties;
 import br.com.gerenciadorpilates.platform.domain.ResourceNotFoundException;
 import br.com.gerenciadorpilates.scheduling.api.ScheduleBookingResponse;
 import br.com.gerenciadorpilates.scheduling.api.ScheduleRescheduleResponse;
@@ -13,9 +14,10 @@ import br.com.gerenciadorpilates.students.api.StudentPortalRescheduleOptionRespo
 import br.com.gerenciadorpilates.students.domain.Student;
 import br.com.gerenciadorpilates.students.infrastructure.StudentRepository;
 import java.time.LocalDate;
-import java.util.Map;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -30,19 +32,22 @@ public class ScheduleBookingService {
     private final StudentRepository studentRepository;
     private final SchedulingPolicyProperties policyProperties;
     private final ScheduleWaitlistService waitlistService;
+    private final ApplicationProperties applicationProperties;
 
     public ScheduleBookingService(
             ScheduleBookingRepository bookingRepository,
             ScheduleSlotRepository slotRepository,
             StudentRepository studentRepository,
             SchedulingPolicyProperties policyProperties,
-            ScheduleWaitlistService waitlistService
+            ScheduleWaitlistService waitlistService,
+            ApplicationProperties applicationProperties
     ) {
         this.bookingRepository = bookingRepository;
         this.slotRepository = slotRepository;
         this.studentRepository = studentRepository;
         this.policyProperties = policyProperties;
         this.waitlistService = waitlistService;
+        this.applicationProperties = applicationProperties;
     }
 
     @Transactional
@@ -300,8 +305,9 @@ public class ScheduleBookingService {
         ScheduleSlot currentSlot = validateCancelableBooking(booking.getSlotId(), booking);
         validateSelfServiceWindow(currentSlot.getStartTime(), policyProperties.minHoursBeforeReschedule(), "remarcacao");
 
-        OffsetDateTime start = date.atStartOfDay(currentSlot.getStartTime().getOffset()).toOffsetDateTime();
-        OffsetDateTime end = start.plusDays(1);
+        ZoneId studioZone = ZoneId.of(applicationProperties.timezone());
+        OffsetDateTime start = date.atStartOfDay(studioZone).toOffsetDateTime();
+        OffsetDateTime end = date.plusDays(1).atStartOfDay(studioZone).toOffsetDateTime();
 
         return slotRepository.findAllByStartTimeBetweenOrderByStartTimeAsc(start, end)
                 .stream()

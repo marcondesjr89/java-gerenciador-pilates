@@ -3,6 +3,7 @@ package br.com.gerenciadorpilates.scheduling.application;
 import br.com.gerenciadorpilates.identityaccess.domain.AppUser;
 import br.com.gerenciadorpilates.identityaccess.domain.UserRole;
 import br.com.gerenciadorpilates.identityaccess.infrastructure.AppUserRepository;
+import br.com.gerenciadorpilates.platform.config.ApplicationProperties;
 import br.com.gerenciadorpilates.platform.domain.ResourceNotFoundException;
 import br.com.gerenciadorpilates.scheduling.api.CreateScheduleBlockRequest;
 import br.com.gerenciadorpilates.scheduling.api.ScheduleBlockResponse;
@@ -11,6 +12,7 @@ import br.com.gerenciadorpilates.scheduling.infrastructure.ScheduleBlockReposito
 import br.com.gerenciadorpilates.scheduling.infrastructure.ScheduleSlotRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -22,15 +24,18 @@ public class ScheduleBlockService {
     private final ScheduleBlockRepository blockRepository;
     private final ScheduleSlotRepository slotRepository;
     private final AppUserRepository userRepository;
+    private final ApplicationProperties applicationProperties;
 
     public ScheduleBlockService(
             ScheduleBlockRepository blockRepository,
             ScheduleSlotRepository slotRepository,
-            AppUserRepository userRepository
+            AppUserRepository userRepository,
+            ApplicationProperties applicationProperties
     ) {
         this.blockRepository = blockRepository;
         this.slotRepository = slotRepository;
         this.userRepository = userRepository;
+        this.applicationProperties = applicationProperties;
     }
 
     @Transactional
@@ -121,8 +126,9 @@ public class ScheduleBlockService {
 
     @Transactional(readOnly = true)
     public List<ScheduleBlockResponse> listByDate(LocalDate date) {
-        OffsetDateTime start = date.atStartOfDay().atOffset(OffsetDateTime.now().getOffset());
-        OffsetDateTime end = date.atTime(23, 59, 59).atOffset(start.getOffset());
+        ZoneId studioZone = ZoneId.of(applicationProperties.timezone());
+        OffsetDateTime start = date.atStartOfDay(studioZone).toOffsetDateTime();
+        OffsetDateTime end = date.plusDays(1).atStartOfDay(studioZone).toOffsetDateTime();
 
         return blockRepository.findAllByStartTimeBetweenOrderByStartTimeAsc(start, end)
                 .stream()

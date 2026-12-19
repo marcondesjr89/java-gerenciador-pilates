@@ -36,6 +36,29 @@ describe("formatters", () => {
       expect(resolved.length).toBeGreaterThan(0);
     });
 
+    it("usa o fuso padrao do studio (America/Fortaleza) em vez de UTC quando o ambiente SSR retorna UTC sem variavel configurada", () => {
+      vi.stubEnv("NEXT_PUBLIC_STUDIO_TIMEZONE", "");
+      vi.stubEnv("STUDIO_TIMEZONE", "");
+      const originalDateTimeFormat = Intl.DateTimeFormat;
+      vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+        this: unknown,
+        locales?: Intl.LocalesArgument,
+        options?: Intl.DateTimeFormatOptions
+      ) {
+        const instance = new originalDateTimeFormat(locales, options);
+        if (!options?.timeZone) {
+          vi.spyOn(instance, "resolvedOptions").mockReturnValue({
+            ...instance.resolvedOptions(),
+            timeZone: "UTC"
+          });
+        }
+        return instance;
+      } as unknown as typeof Intl.DateTimeFormat);
+
+      expect(getStudioTimeZone()).toBe("America/Fortaleza");
+      expect(formatStudioHour("2026-12-18T13:00:00Z")).toBe("10:00");
+    });
+
     it("faz fallback seguro quando fuso explícito ou variável de ambiente são inválidos", () => {
       vi.stubEnv("NEXT_PUBLIC_STUDIO_TIMEZONE", "Fuso/Inexistente_123");
       const resolved = getStudioTimeZone("Outro/Fuso_Invalido");
