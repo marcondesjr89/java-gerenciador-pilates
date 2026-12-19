@@ -10,7 +10,8 @@ public record InstructorDayClinicalSummaryResponse(
         UUID studentId,
         List<String> alerts,
         String generalObservations,
-        InstructorDayLatestProgressEntryResponse latestProgressEntry
+        InstructorDayLatestProgressEntryResponse latestProgressEntry,
+        InstructorDayLatestProgressEntryResponse bookingProgressEntry
 ) {
 
     public static InstructorDayClinicalSummaryResponse from(
@@ -18,12 +19,22 @@ public record InstructorDayClinicalSummaryResponse(
             StudentAnamnesis anamnesis,
             StudentProgressEntry latestProgressEntry
     ) {
+        return from(studentId, anamnesis, latestProgressEntry, null);
+    }
+
+    public static InstructorDayClinicalSummaryResponse from(
+            UUID studentId,
+            StudentAnamnesis anamnesis,
+            StudentProgressEntry latestProgressEntry,
+            StudentProgressEntry bookingProgressEntry
+    ) {
         StudentAnamnesisResponse anamnesisResponse = anamnesis == null ? null : StudentAnamnesisResponse.from(anamnesis);
         return new InstructorDayClinicalSummaryResponse(
                 studentId,
                 anamnesisResponse == null ? List.of() : anamnesisResponse.alerts(),
                 anamnesisResponse == null ? null : anamnesisResponse.generalObservations(),
-                latestProgressEntry == null ? null : InstructorDayLatestProgressEntryResponse.from(latestProgressEntry)
+                latestProgressEntry == null ? null : InstructorDayLatestProgressEntryResponse.from(latestProgressEntry),
+                bookingProgressEntry == null ? null : InstructorDayLatestProgressEntryResponse.from(bookingProgressEntry)
         );
     }
 }

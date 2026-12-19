@@ -3,6 +3,7 @@ import { ProgressEntryForm } from "@/app/instrutor/progress-entry-form";
 import { loadInstructorPage, type InstructorSearchParams } from "@/app/instrutor/load-instructor-page";
 import { requireInstructorSession } from "@/lib/auth";
 import { formatSpecialty, formatUtcHour } from "@/lib/formatters";
+import { LogoutButton } from "@/components/ui/logout-button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 type InstructorPageProps = {
@@ -28,6 +29,7 @@ export default async function InstructorPage({ searchParams }: InstructorPagePro
     alertSummary,
     latestEntrySummary,
     progressEntryDraft,
+    selectedBookingProgressEntry,
     nextSlot
   } = await loadInstructorPage(session, params);
 
@@ -37,17 +39,15 @@ export default async function InstructorPage({ searchParams }: InstructorPagePro
         <section className="rounded-[28px] border border-brand-line bg-brand-surface p-5 shadow-panel md:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm uppercase tracking-[0.24em] text-brand-primary">Modo instrutor</p>
-                <div className="lg:hidden">
+                <div className="flex items-center gap-2">
                   <ThemeToggle />
+                  <LogoutButton />
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4">
                 <h1 className="font-display text-3xl sm:text-4xl text-brand-secondary">{session.fullName}</h1>
-                <div className="hidden lg:block">
-                  <ThemeToggle />
-                </div>
               </div>
               <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-subtext">
                 Interface de tablet para acompanhar a agenda do dia e registrar evolucao dos alunos confirmados.
@@ -570,7 +570,10 @@ export default async function InstructorPage({ searchParams }: InstructorPagePro
                           <p className="text-xs uppercase tracking-[0.18em] text-brand-subtext">Registrar sessao</p>
                           <h4 className="mt-2 font-display text-2xl text-brand-secondary">Nova evolucao clinica</h4>
                           <ProgressEntryForm
+                            key={selectedBooking.id}
                             studentId={selectedBooking.studentId}
+                            bookingId={selectedBooking.id}
+                            existingEntry={selectedBookingProgressEntry}
                             latestEntryDraft={progressEntryDraft}
                             nextStudentHref={
                               selectedBookingNavigation.next

@@ -49,6 +49,13 @@ export type StudentProgressEntry = {
 export type CreateStudentProgressEntryPayload = Pick<
   StudentProgressEntry,
   "recordedAt" | "instructorNotes" | "flexibilityScore" | "strengthScore" | "painLevel"
+> & {
+  bookingId?: string;
+};
+
+export type UpdateStudentProgressEntryPayload = Pick<
+  StudentProgressEntry,
+  "instructorNotes" | "flexibilityScore" | "strengthScore" | "painLevel"
 >;
 
 export type ClinicalRecord = {

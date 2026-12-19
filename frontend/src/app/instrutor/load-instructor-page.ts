@@ -55,6 +55,10 @@ function buildDateNavigation(selectedDate: string) {
   };
 }
 
+function hasBookingProgressEntry(summary: InstructorDayClinicalSummary) {
+  return (summary.bookingProgressEntry ?? null) !== null;
+}
+
 function buildCareQueue(slots: InstructorDaySlot[]) {
   return slots.flatMap((slot) =>
     slot.bookings.map((booking) => ({
@@ -66,7 +70,7 @@ function buildCareQueue(slots: InstructorDaySlot[]) {
       endTime: slot.endTime,
       requiredSpecialty: slot.requiredSpecialty,
       hasActiveAlerts: booking.clinicalSummary.alerts.length > 0,
-      hasLatestEntry: booking.clinicalSummary.latestProgressEntry !== null
+      hasLatestEntry: hasBookingProgressEntry(booking.clinicalSummary)
     }))
   );
 }
@@ -107,7 +111,7 @@ function buildSlotOperationalSummaries(slots: InstructorDaySlot[]) {
     slots.map((slot) => {
       const activeAlertsCount = slot.bookings.filter((booking) => booking.clinicalSummary.alerts.length > 0).length;
       const pendingProgressCount = slot.bookings.filter(
-        (booking) => booking.clinicalSummary.latestProgressEntry === null
+        (booking) => !hasBookingProgressEntry(booking.clinicalSummary)
       ).length;
 
       return [
@@ -127,7 +131,7 @@ function buildBookingOperationalSummaries(bookings: InstructorDayBooking[]) {
       booking.studentId,
       {
         activeAlertsCount: booking.clinicalSummary.alerts.length,
-        hasLatestEntry: booking.clinicalSummary.latestProgressEntry !== null
+        hasLatestEntry: hasBookingProgressEntry(booking.clinicalSummary)
       }
     ])
   );
@@ -180,6 +184,7 @@ export async function loadInstructorPage(session: SessionUser, params?: Instruct
     alertSummary: buildAlertSummary(selectedClinicalSummary),
     latestEntrySummary: buildLatestEntrySummary(selectedClinicalSummary),
     progressEntryDraft: buildProgressEntryDraftFromLatest(selectedClinicalSummary?.latestProgressEntry ?? null),
+    selectedBookingProgressEntry: selectedClinicalSummary?.bookingProgressEntry ?? null,
     nextSlot
   };
 }

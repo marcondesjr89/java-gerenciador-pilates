@@ -33,6 +33,7 @@ export async function POST(request: Request, context: { params: Promise<{ studen
   const flexibilityScore = body.flexibilityScore;
   const strengthScore = body.strengthScore;
   const painLevel = body.painLevel;
+  const bookingId = readTrimmedString(body.bookingId);
 
   if (!isIsoDateTime(recordedAt)) {
     return badRequest("Informe a data e hora da evolucao.");
@@ -63,7 +64,8 @@ export async function POST(request: Request, context: { params: Promise<{ studen
       instructorNotes,
       flexibilityScore,
       strengthScore,
-      painLevel
+      painLevel,
+      ...(bookingId ? { bookingId } : {})
     },
     errorMessage: "Nao foi possivel registrar a evolucao."
   });

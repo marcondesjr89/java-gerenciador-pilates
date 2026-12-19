@@ -54,6 +54,7 @@ export type InstructorDayClinicalSummary = {
   alerts: string[];
   generalObservations: string | null;
   latestProgressEntry: InstructorDayLatestProgressEntry | null;
+  bookingProgressEntry?: InstructorDayLatestProgressEntry | null;
 };
 
 export type InstructorDayBooking = ScheduleBooking & {

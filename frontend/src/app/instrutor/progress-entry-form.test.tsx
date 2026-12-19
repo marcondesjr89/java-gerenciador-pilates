@@ -27,6 +27,7 @@ describe("ProgressEntryForm", () => {
     render(
       <ProgressEntryForm
         studentId="student-1"
+        bookingId="booking-1"
         nextStudentHref="/instrutor?date=2026-05-20&slotId=slot-2&studentId=student-2"
         nextStudentLabel="Bruno Aluno"
       />
@@ -49,9 +50,9 @@ describe("ProgressEntryForm", () => {
       "/instrutor?date=2026-05-20&slotId=slot-2&studentId=student-2"
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Liberar novo registro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar evolucao desta aula" }));
 
-    expect(screen.getByRole("button", { name: "Registrar evolucao" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salvar alteracoes" })).not.toBeDisabled();
     expect(screen.queryByText("Evolucao registrada com sucesso.")).not.toBeInTheDocument();
   });
 
@@ -144,7 +145,7 @@ describe("ProgressEntryForm", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("libera novo registro sem reaproveitar anexo que falhou", async () => {
+  it("permite editar evolucao da aula via PUT sem reaproveitar anexo que falhou", async () => {
     vi.mocked(global.fetch)
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ id: "entry-1" }), {
@@ -159,13 +160,13 @@ describe("ProgressEntryForm", () => {
         })
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ id: "entry-2" }), {
-          status: 201,
+        new Response(JSON.stringify({ id: "entry-1" }), {
+          status: 200,
           headers: { "Content-Type": "application/json" }
         })
       );
 
-    render(<ProgressEntryForm studentId="student-1" />);
+    render(<ProgressEntryForm studentId="student-1" bookingId="booking-1" />);
 
     const notesField = screen.getByPlaceholderText("Descreva a sessao, adaptacoes, resposta do aluno e proximo foco.");
     fireEvent.change(notesField, {
@@ -180,13 +181,54 @@ describe("ProgressEntryForm", () => {
 
     expect(await screen.findByText("Falha no armazenamento do anexo.")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Liberar novo registro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar evolucao desta aula" }));
     fireEvent.change(notesField, {
-      target: { value: "Nova evolucao sem anexo reaproveitado." }
+      target: { value: "Evolucao corrigida sem anexo reaproveitado." }
     });
-    fireEvent.click(screen.getByRole("button", { name: "Registrar evolucao" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alteracoes" }));
 
-    expect(await screen.findByText("Evolucao registrada com sucesso.")).toBeInTheDocument();
+    expect(await screen.findByText("Evolucao atualizada com sucesso.")).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(global.fetch).mock.calls[2]?.[0]).toBe("/api/students/student-1/progress-entries/entry-1");
+    expect(vi.mocked(global.fetch).mock.calls[2]?.[1]).toMatchObject({ method: "PUT" });
+  });
+
+  it("carrega evolucao existente da aula em modo bloqueado e permite edicao sem duplicar", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "entry-existing" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      })
+    );
+
+    render(
+      <ProgressEntryForm
+        studentId="student-1"
+        bookingId="booking-1"
+        existingEntry={{
+          id: "entry-existing",
+          recordedAt: "2026-12-19T13:00:00Z",
+          instructorNotes: "Registro original da aula.",
+          flexibilityScore: 72,
+          strengthScore: 78,
+          painLevel: 1
+        }}
+      />
+    );
+
+    expect(screen.getByText("Evolucao ja registrada para esta aula.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Evolucao registrada" })).toBeDisabled();
+    const notesField = screen.getByPlaceholderText("Descreva a sessao, adaptacoes, resposta do aluno e proximo foco.");
+    expect(notesField).toHaveValue("Registro original da aula.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar evolucao desta aula" }));
+    fireEvent.change(notesField, { target: { value: "Registro editado da aula." } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alteracoes" }));
+
+    expect(await screen.findByText("Evolucao atualizada com sucesso.")).toBeInTheDocument();
+    expect(vi.mocked(global.fetch)).toHaveBeenCalledWith(
+      "/api/students/student-1/progress-entries/entry-existing",
+      expect.objectContaining({ method: "PUT" })
+    );
   });
 });

@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,6 +33,15 @@ public class StudentProgressEntryController {
             Principal principal
     ) {
         return progressEntryService.create(studentId, principal.getName(), request);
+    }
+
+    @PutMapping("/{entryId}")
+    public StudentProgressEntryResponse update(
+            @PathVariable UUID studentId,
+            @PathVariable UUID entryId,
+            @Valid @RequestBody UpdateStudentProgressEntryRequest request
+    ) {
+        return progressEntryService.update(studentId, entryId, request);
     }
 
     @GetMapping

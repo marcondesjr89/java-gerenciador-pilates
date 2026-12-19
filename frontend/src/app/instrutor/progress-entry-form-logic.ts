@@ -114,7 +114,7 @@ export function buildProgressEntryDraftFromLatest(
   };
 }
 
-export function buildProgressEntryPayload(formData: FormData): CreateStudentProgressEntryPayload {
+export function buildProgressEntryPayload(formData: FormData, bookingId?: string): CreateStudentProgressEntryPayload {
   const recordedAtValue = String(formData.get("recordedAt") ?? "");
 
   return {
@@ -122,7 +122,8 @@ export function buildProgressEntryPayload(formData: FormData): CreateStudentProg
     instructorNotes: String(formData.get("instructorNotes") ?? "").trim(),
     flexibilityScore: Number(formData.get("flexibilityScore") ?? 0),
     strengthScore: Number(formData.get("strengthScore") ?? 0),
-    painLevel: Number(formData.get("painLevel") ?? 0)
+    painLevel: Number(formData.get("painLevel") ?? 0),
+    ...(bookingId ? { bookingId } : {})
   };
 }
 

@@ -4,6 +4,7 @@ import br.com.gerenciadorpilates.clinical.domain.StudentAnamnesis;
 import br.com.gerenciadorpilates.clinical.domain.StudentProgressEntry;
 import br.com.gerenciadorpilates.clinical.infrastructure.StudentAnamnesisRepository;
 import br.com.gerenciadorpilates.clinical.infrastructure.StudentProgressEntryRepository;
+import br.com.gerenciadorpilates.platform.config.ApplicationProperties;
 import br.com.gerenciadorpilates.scheduling.api.InstructorDayBookingResponse;
 import br.com.gerenciadorpilates.scheduling.api.InstructorDayClinicalSummaryResponse;
 import br.com.gerenciadorpilates.scheduling.api.InstructorDayScheduleResponse;
@@ -14,7 +15,7 @@ import br.com.gerenciadorpilates.scheduling.infrastructure.ScheduleBookingReposi
 import br.com.gerenciadorpilates.scheduling.infrastructure.ScheduleSlotRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,23 +31,27 @@ public class InstructorDayScheduleService {
     private final ScheduleBookingRepository bookingRepository;
     private final StudentAnamnesisRepository anamnesisRepository;
     private final StudentProgressEntryRepository progressEntryRepository;
+    private final ApplicationProperties applicationProperties;
 
     public InstructorDayScheduleService(
             ScheduleSlotRepository slotRepository,
             ScheduleBookingRepository bookingRepository,
             StudentAnamnesisRepository anamnesisRepository,
-            StudentProgressEntryRepository progressEntryRepository
+            StudentProgressEntryRepository progressEntryRepository,
+            ApplicationProperties applicationProperties
     ) {
         this.slotRepository = slotRepository;
         this.bookingRepository = bookingRepository;
         this.anamnesisRepository = anamnesisRepository;
         this.progressEntryRepository = progressEntryRepository;
+        this.applicationProperties = applicationProperties;
     }
 
     @Transactional(readOnly = true)
     public InstructorDayScheduleResponse getDaySchedule(UUID instructorUserId, LocalDate date) {
-        OffsetDateTime start = date.atStartOfDay().atOffset(ZoneOffset.UTC);
-        OffsetDateTime end = start.plusDays(1);
+        ZoneId studioZone = ZoneId.of(applicationProperties.timezone());
+        OffsetDateTime start = date.atStartOfDay(studioZone).toOffsetDateTime();
+        OffsetDateTime end = date.plusDays(1).atStartOfDay(studioZone).toOffsetDateTime();
         var slots = slotRepository.findAllByInstructorUserIdAndStartTimeBetweenOrderByStartTimeAsc(
                 instructorUserId,
                 start,
@@ -62,8 +67,12 @@ public class InstructorDayScheduleService {
                 .map(ScheduleBooking::getStudentId)
                 .distinct()
                 .toList();
+        List<UUID> bookingIds = bookings.stream()
+                .map(ScheduleBooking::getId)
+                .toList();
         Map<UUID, StudentAnamnesis> anamnesisByStudentId = loadAnamnesisByStudentId(studentIds);
         Map<UUID, StudentProgressEntry> latestEntryByStudentId = loadLatestEntryByStudentId(studentIds);
+        Map<UUID, StudentProgressEntry> entryByBookingId = loadEntryByBookingId(bookingIds);
 
         List<InstructorDaySlotResponse> slotResponses = slots.stream()
                 .map(slot -> InstructorDaySlotResponse.from(
@@ -75,7 +84,8 @@ public class InstructorDayScheduleService {
                                         InstructorDayClinicalSummaryResponse.from(
                                                 booking.getStudentId(),
                                                 anamnesisByStudentId.get(booking.getStudentId()),
-                                                latestEntryByStudentId.get(booking.getStudentId())
+                                                latestEntryByStudentId.get(booking.getStudentId()),
+                                                entryByBookingId.get(booking.getId())
                                         )
                                 ))
                                 .toList()
@@ -112,6 +122,21 @@ public class InstructorDayScheduleService {
                         StudentProgressEntry::getStudentId,
                         Function.identity(),
                         (latest, ignored) -> latest
+                ));
+    }
+
+    private Map<UUID, StudentProgressEntry> loadEntryByBookingId(List<UUID> bookingIds) {
+        if (bookingIds.isEmpty()) {
+            return Map.of();
+        }
+
+        return progressEntryRepository.findAllByBookingIdIn(bookingIds)
+                .stream()
+                .filter(entry -> entry.getBookingId() != null)
+                .collect(Collectors.toMap(
+                        StudentProgressEntry::getBookingId,
+                        Function.identity(),
+                        (existing, ignored) -> existing
                 ));
     }
 }

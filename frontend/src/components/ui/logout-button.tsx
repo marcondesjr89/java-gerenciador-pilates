@@ -11,6 +11,8 @@ export function LogoutButton() {
   return (
     <button
       type="button"
+      disabled={isPending}
+      aria-label="Sair da sessao"
       onClick={() => {
         startTransition(async () => {
           await fetch("/api/session/logout", { method: "POST" });

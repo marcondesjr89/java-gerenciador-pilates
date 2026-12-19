@@ -18,6 +18,9 @@ public class StudentProgressEntry {
     @Column(name = "student_id", nullable = false)
     private UUID studentId;
 
+    @Column(name = "booking_id", unique = true)
+    private UUID bookingId;
+
     @Column(name = "created_by_user_id", nullable = false)
     private UUID createdByUserId;
 
@@ -42,6 +45,9 @@ public class StudentProgressEntry {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "updated_at")
+    private OffsetDateTime updatedAt;
+
     protected StudentProgressEntry() {
     }
 
@@ -56,8 +62,24 @@ public class StudentProgressEntry {
             Integer strengthScore,
             Integer painLevel
     ) {
+        this(id, studentId, null, createdByUserId, createdByUserName, recordedAt, instructorNotes, flexibilityScore, strengthScore, painLevel);
+    }
+
+    public StudentProgressEntry(
+            UUID id,
+            UUID studentId,
+            UUID bookingId,
+            UUID createdByUserId,
+            String createdByUserName,
+            OffsetDateTime recordedAt,
+            String instructorNotes,
+            Integer flexibilityScore,
+            Integer strengthScore,
+            Integer painLevel
+    ) {
         this.id = id;
         this.studentId = studentId;
+        this.bookingId = bookingId;
         this.createdByUserId = createdByUserId;
         this.createdByUserName = createdByUserName;
         this.recordedAt = recordedAt;
@@ -65,6 +87,19 @@ public class StudentProgressEntry {
         this.flexibilityScore = flexibilityScore;
         this.strengthScore = strengthScore;
         this.painLevel = painLevel;
+    }
+
+    public void update(
+            String instructorNotes,
+            Integer flexibilityScore,
+            Integer strengthScore,
+            Integer painLevel
+    ) {
+        this.instructorNotes = instructorNotes;
+        this.flexibilityScore = flexibilityScore;
+        this.strengthScore = strengthScore;
+        this.painLevel = painLevel;
+        this.updatedAt = OffsetDateTime.now();
     }
 
     @PrePersist
@@ -78,6 +113,14 @@ public class StudentProgressEntry {
 
     public UUID getStudentId() {
         return studentId;
+    }
+
+    public UUID getBookingId() {
+        return bookingId;
+    }
+
+    public OffsetDateTime getUpdatedAt() {
+        return updatedAt;
     }
 
     public UUID getCreatedByUserId() {

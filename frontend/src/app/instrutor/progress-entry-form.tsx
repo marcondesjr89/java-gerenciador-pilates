@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ClipboardPen, LoaderCircle } from "lucide-react";
 import { readActionErrorMessage, type ResourceIdResponse } from "@/lib/action-responses";
+import type { InstructorDayLatestProgressEntry } from "@/lib/schedule-types";
 import {
   appendProgressEntryNoteTemplate,
   applyProgressEntryScorePreset,
@@ -18,6 +19,8 @@ import {
 
 type ProgressEntryFormProps = {
   studentId: string;
+  bookingId?: string;
+  existingEntry?: InstructorDayLatestProgressEntry | null;
   latestEntryDraft?: ProgressEntryDraft | null;
   nextStudentHref?: string | null;
   nextStudentLabel?: string | null;
@@ -31,6 +34,8 @@ function getCurrentLocalDateTime() {
 
 export function ProgressEntryForm({
   studentId,
+  bookingId,
+  existingEntry,
   latestEntryDraft,
   nextStudentHref,
   nextStudentLabel
@@ -38,22 +43,35 @@ export function ProgressEntryForm({
   const router = useRouter();
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const submitInFlightRef = useRef(false);
-  const [instructorNotes, setInstructorNotes] = useState("");
-  const [scoreState, setScoreState] = useState({ ...DEFAULT_PROGRESS_ENTRY_SCORE_STATE });
+  const [currentEntryId, setCurrentEntryId] = useState<string | null>(existingEntry?.id ?? null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [instructorNotes, setInstructorNotes] = useState(existingEntry?.instructorNotes ?? "");
+  const [scoreState, setScoreState] = useState({
+    flexibilityScore:
+      existingEntry?.flexibilityScore !== null && existingEntry?.flexibilityScore !== undefined
+        ? String(existingEntry.flexibilityScore)
+        : DEFAULT_PROGRESS_ENTRY_SCORE_STATE.flexibilityScore,
+    strengthScore:
+      existingEntry?.strengthScore !== null && existingEntry?.strengthScore !== undefined
+        ? String(existingEntry.strengthScore)
+        : DEFAULT_PROGRESS_ENTRY_SCORE_STATE.strengthScore,
+    painLevel:
+      existingEntry?.painLevel !== null && existingEntry?.painLevel !== undefined
+        ? String(existingEntry.painLevel)
+        : DEFAULT_PROGRESS_ENTRY_SCORE_STATE.painLevel
+  });
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [savedProgressEntry, setSavedProgressEntry] = useState(false);
+  const [savedProgressEntry, setSavedProgressEntry] = useState(Boolean(existingEntry));
   const [selectedAttachment, setSelectedAttachment] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const isSubmitBlocked = isPending || isSubmitting || savedProgressEntry;
+  const isSubmitBlocked = isPending || isSubmitting || (savedProgressEntry && !isEditing);
 
-  function releaseAnotherEntry() {
-    setInstructorNotes("");
-    setScoreState({ ...DEFAULT_PROGRESS_ENTRY_SCORE_STATE });
+  function enableEditMode() {
+    setIsEditing(true);
     setErrorMessage("");
     setSuccessMessage("");
-    setSavedProgressEntry(false);
     setSelectedAttachment(null);
     setIsSubmitting(false);
     submitInFlightRef.current = false;
@@ -64,7 +82,7 @@ export function ProgressEntryForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitInFlightRef.current || savedProgressEntry) {
+    if (submitInFlightRef.current || (savedProgressEntry && !isEditing)) {
       return;
     }
 
@@ -79,32 +97,53 @@ export function ProgressEntryForm({
       setErrorMessage("");
       setSuccessMessage("");
 
-      const payload = buildProgressEntryPayload(formData);
-      const response = await fetch(`/api/students/${studentId}/progress-entries`, {
-        method: "POST",
+      const payload = buildProgressEntryPayload(formData, bookingId);
+      const isUpdating = isEditing && currentEntryId !== null;
+      const endpoint = isUpdating
+        ? `/api/students/${studentId}/progress-entries/${currentEntryId}`
+        : `/api/students/${studentId}/progress-entries`;
+      const response = await fetch(endpoint, {
+        method: isUpdating ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(
+          isUpdating
+            ? {
+                instructorNotes: payload.instructorNotes,
+                flexibilityScore: payload.flexibilityScore,
+                strengthScore: payload.strengthScore,
+                painLevel: payload.painLevel
+              }
+            : payload
+        )
       });
 
       if (!response.ok) {
-        setErrorMessage(await readActionErrorMessage(response, "Nao foi possivel registrar a evolucao."));
+        setErrorMessage(
+          await readActionErrorMessage(
+            response,
+            isUpdating ? "Nao foi possivel atualizar a evolucao." : "Nao foi possivel registrar a evolucao."
+          )
+        );
         submitInFlightRef.current = false;
         setIsSubmitting(false);
         return;
       }
 
       const progressEntry = (await response.json()) as ResourceIdResponse;
+      const savedEntryId = progressEntry.id || currentEntryId;
+      setCurrentEntryId(savedEntryId);
       setSavedProgressEntry(true);
+      setIsEditing(false);
       const attachment = getOptionalProgressEntryAttachment(formData);
 
-      if (attachment) {
+      if (attachment && savedEntryId) {
         const attachmentFormData = new FormData();
         attachmentFormData.set("file", attachment);
 
         const attachmentResponse = await fetch(
-          `/api/students/${studentId}/progress-entries/${progressEntry.id}/attachments`,
+          `/api/students/${studentId}/progress-entries/${savedEntryId}/attachments`,
           {
             method: "POST",
             body: attachmentFormData
@@ -123,7 +162,7 @@ export function ProgressEntryForm({
         }
       }
 
-      setSuccessMessage("Evolucao registrada com sucesso.");
+      setSuccessMessage(isUpdating ? "Evolucao atualizada com sucesso." : "Evolucao registrada com sucesso.");
       router.refresh();
       submitInFlightRef.current = false;
       setIsSubmitting(false);
@@ -265,30 +304,45 @@ export function ProgressEntryForm({
         className="flex items-center justify-center gap-2 rounded-2xl bg-brand-primary px-4 py-3 font-semibold text-white transition hover:bg-brand-primaryHover disabled:cursor-not-allowed disabled:opacity-75"
       >
         {isSubmitting || isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ClipboardPen className="h-4 w-4" />}
-        {isSubmitting || isPending ? "Registrando..." : savedProgressEntry ? "Evolucao registrada" : "Registrar evolucao"}
+        {isSubmitting || isPending
+          ? isEditing
+            ? "Salvando..."
+            : "Registrando..."
+          : isEditing
+            ? "Salvar alteracoes"
+            : savedProgressEntry
+              ? "Evolucao registrada"
+              : "Registrar evolucao"}
       </button>
 
-      {savedProgressEntry ? (
+      {savedProgressEntry && !isEditing ? (
         <div className="rounded-2xl border border-[rgba(25,135,84,0.22)] bg-[rgba(25,135,84,0.08)] px-4 py-3">
           {successMessage ? <p className="text-sm font-semibold text-brand-success">{successMessage}</p> : null}
-          {nextStudentHref ? (
-            <a
-              href={nextStudentHref}
-              className="mt-3 inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primaryHover"
+          {!successMessage ? (
+            <p className="text-sm font-semibold text-brand-success">
+              Evolucao ja registrada para esta aula.
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {nextStudentHref ? (
+              <a
+                href={nextStudentHref}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-primaryHover"
+              >
+                <ArrowRight className="h-4 w-4" />
+                {nextStudentLabel ? `Ir para ${nextStudentLabel}` : "Ir para proximo aluno"}
+              </a>
+            ) : (
+              <p className="w-full text-sm text-brand-subtext">Este e o ultimo aluno da fila do dia.</p>
+            )}
+            <button
+              type="button"
+              onClick={enableEditMode}
+              className="rounded-2xl border border-brand-line bg-brand-surface px-4 py-2 text-sm font-semibold text-brand-secondary transition hover:border-brand-primary hover:text-brand-primary"
             >
-              <ArrowRight className="h-4 w-4" />
-              {nextStudentLabel ? `Ir para ${nextStudentLabel}` : "Ir para proximo aluno"}
-            </a>
-          ) : (
-            <p className="mt-2 text-sm text-brand-subtext">Este e o ultimo aluno da fila do dia.</p>
-          )}
-          <button
-            type="button"
-            onClick={releaseAnotherEntry}
-            className="mt-3 rounded-2xl border border-brand-line bg-brand-surface px-4 py-2 text-sm font-semibold text-brand-secondary transition hover:border-brand-primary hover:text-brand-primary"
-          >
-            Liberar novo registro
-          </button>
+              Editar evolucao desta aula
+            </button>
+          </div>
         </div>
       ) : null}
       {errorMessage ? <p className="text-sm text-brand-danger">{errorMessage}</p> : null}

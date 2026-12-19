@@ -7,6 +7,7 @@ import java.util.UUID;
 public record StudentProgressEntryResponse(
         UUID id,
         UUID studentId,
+        UUID bookingId,
         OffsetDateTime recordedAt,
         String instructorNotes,
         Integer flexibilityScore,
@@ -21,6 +22,7 @@ public record StudentProgressEntryResponse(
         return new StudentProgressEntryResponse(
                 entry.getId(),
                 entry.getStudentId(),
+                entry.getBookingId(),
                 entry.getRecordedAt(),
                 entry.getInstructorNotes(),
                 entry.getFlexibilityScore(),

@@ -46,6 +46,14 @@ function buildSlot(overrides: Partial<InstructorDaySlot>): InstructorDaySlot {
             flexibilityScore: 70,
             strengthScore: null,
             painLevel: 2
+          },
+          bookingProgressEntry: {
+            id: "entry-1",
+            recordedAt: "2026-05-19T12:00:00Z",
+            instructorNotes: "Boa resposta ao controle de tronco.",
+            flexibilityScore: 70,
+            strengthScore: null,
+            painLevel: 2
           }
         }
       }
@@ -71,6 +79,46 @@ describe("loadInstructorPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("mantem aula pendente quando aluno tem historico anterior mas sem evolucao vinculada a aula atual", async () => {
+    vi.mocked(fetchInstructorDaySchedule).mockResolvedValue(
+      buildSchedule([
+        buildSlot({
+          bookings: [
+            {
+              id: "booking-future",
+              slotId: "slot-1",
+              studentId: "student-1",
+              studentName: "Ana Aluna",
+              status: "BOOKED",
+              clinicalSummary: {
+                studentId: "student-1",
+                alerts: [],
+                generalObservations: null,
+                latestProgressEntry: {
+                  id: "entry-previous-day",
+                  recordedAt: "2026-05-19T12:00:00Z",
+                  instructorNotes: "Evolucao do dia anterior.",
+                  flexibilityScore: 75,
+                  strengthScore: 75,
+                  painLevel: 0
+                },
+                bookingProgressEntry: null
+              }
+            }
+          ]
+        })
+      ])
+    );
+
+    const result = await loadInstructorPage(session, { date: "2026-05-20" });
+
+    expect(result.careQueue[0]?.hasLatestEntry).toBe(false);
+    expect(result.dayOperationalSummary.pendingProgressCount).toBe(1);
+    expect(result.dayOperationalSummary.completedProgressCount).toBe(0);
+    expect(result.selectedBookingProgressEntry).toBeNull();
+    expect(result.latestEntrySummary?.instructorNotes).toBe("Evolucao do dia anterior.");
   });
 
   it("seleciona o primeiro slot e primeiro aluno quando a URL nao informa selecao", async () => {
